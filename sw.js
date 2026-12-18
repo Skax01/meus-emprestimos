@@ -4,7 +4,7 @@
    - Ícones e fontes: usa a cópia guardada.
    - Nada de outros sites (Google Drive, login) passa por aqui.
    Os dados dos empréstimos NÃO ficam neste cache. */
-const V = "meus-emprestimos-v1";
+const V = "meus-emprestimos-v2";
 const ARQUIVOS = [
   "./", "index.html", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png",

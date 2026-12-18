@@ -184,7 +184,7 @@ function wa(ph,tx){var d=(ph||"").replace(/\D/g,"");if(d&&d.length<=11)d="55"+d;
 
 /* ===== regras (iguais ao sistema da Lovable) ===== */
 function calc(o){var n=Math.max(1,Math.min(12,Math.floor(o.count||1))),rt=(o.rate||0)/100*(o.type==="monthly"?n:1),
- interest=r2(o.principal*rt),surcharge=n>=2?r2(o.surv!=null?o.surv:o.principal*(o.sur||0)/100):0,total=r2(o.principal+interest+surcharge),per=Math.floor(total/n*100)/100,am=[];
+ interest=r2(o.principal*rt),surcharge=r2(o.surv!=null?o.surv:o.principal*(o.sur||0)/100),total=r2(o.principal+interest+surcharge),per=Math.floor(total/n*100)/100,am=[];
  for(var i=0;i<n;i++)am.push(i===n-1?r2(total-per*(n-1)):per);return{n:n,interest:interest,surcharge:surcharge,total:total,per:per,amounts:am}}
 function surOf(l){return l.surcharge_amount!=null?l.surcharge_amount:r2((l.principal||0)*(l.surcharge_rate||0)/100)}
 function build(am,first){return am.map(function(a,i){return{n:i+1,due:addM(first,i),amount:a,paidAt:null}})}
@@ -309,19 +309,17 @@ function vNovo(){F1M=false;var t=today(),o="";for(var n=1;n<=12;n++)o+='<option 
  '<label class="l">Tipo de juros<select id="fm"><option value="fixed">Fixo</option><option value="monthly">Ao mês</option></select></label>'+
  '<div class="hint full">Fixo: juros uma única vez sobre o valor. Ao mês: juros × número de parcelas.</div>'+
  '<label class="l">Juros (%)<input id="fr" inputmode="decimal" value="15"></label>'+
- '<label class="l">Acréscimo (R$)<input id="fa" inputmode="decimal" placeholder="0,00" disabled></label>'+
+ '<label class="l">Acréscimo (R$)<input id="fa" inputmode="decimal" placeholder="0,00"></label>'+
  '<label class="l">Emprestado em<input id="fz" type="date" value="'+t+'"></label>'+
  '<label class="l">1º vencimento<input id="f1" type="date" value="'+addM(t,1)+'"></label>'+(S.opts&&S.opts.fee?'<label class="l full">Multa por atraso (%)<input id="fl" inputmode="decimal" placeholder="Opcional. Ex.: 2"></label>':"")+'</div></div>'+
  '<div class="hero" style="margin-bottom:16px"><small style="text-transform:uppercase;letter-spacing:.08em;font-weight:500">Total a receber</small><b id="pt"></b><span id="ps"></span></div>'+
  '<button class="btn big" data-a="add">Registrar empréstimo</button></div>'}
 function rf(){return{principal:num($("fv").value),rate:num($("fr").value),type:$("fm").value,surv:num($("fa").value),count:+$("fx").value||1}}
 function prev(){
- var a=$("fa"),n=+$("fx").value||1;
- if(n<2){a.disabled=true;a.value="";a.placeholder="Só a partir de 2x"}else if(a.disabled){a.disabled=false;a.value="";a.placeholder="0,00"}
  var f0=rf(),c=calc(f0),last=c.amounts[c.n-1];
  $("fvh").textContent=f0.principal>0?"Valor entendido: "+brl(f0.principal):"";
  $("pt").textContent=brl(c.total);
- $("ps").textContent=f0.principal>0?c.n+"x de "+brl(c.per)+(c.n>1&&last!==c.per?" (última "+brl(last)+")":"")+" · juros "+brl(c.interest)+(c.n>=2?" · acréscimo "+brl(c.surcharge):""):"Informe o valor emprestado para ver o cálculo"}
+ $("ps").textContent=f0.principal>0?c.n+"x de "+brl(c.per)+(c.n>1&&last!==c.per?" (última "+brl(last)+")":"")+" · juros "+brl(c.interest)+(c.surcharge>0?" · acréscimo "+brl(c.surcharge):""):"Informe o valor emprestado para ver o cálculo"}
 
 function vAtivos(){
  var Dn=S.loans.filter(settled),chips='<div class="chips"><button data-a="avf" data-v="ativos" class="'+(AVF==="ativos"?"on":"")+'">Ativos</button><button data-a="avf" data-v="quit" class="'+(AVF==="quit"?"on":"")+'">Quitados ('+Dn.length+")</button></div>";
@@ -395,7 +393,7 @@ function openLoanEdit(id){var l=S.loans.find(function(x){return x.id===id});if(!
   else{var pr=num($("el1").value),rt=num($("el4").value),sc=num($("el5").value),cnt=+$("el2").value||1,fdu=$("el8").value;
    if(pr<=0||rt<0||sc<0||!fdu){toast("Confira valor, juros e datas");return}if(fdu<ld){toast("O 1º vencimento não pode ser antes da data do empréstimo");return}
    var cc=calc({principal:pr,rate:rt,type:$("el3").value,surv:sc,count:cnt});
-   nl=Object.assign({},cur,{principal:pr,interest_rate:rt,interest_type:$("el3").value,surcharge_amount:cc.n>=2?sc:0,surcharge_rate:cc.n>=2&&pr>0?Math.round(sc/pr*1e6)/1e4:0,installments_count:cc.n,loan_date:ld,first_due:fdu,late_fee_rate:lfe,installments:build(cc.amounts,fdu)})}
+   nl=Object.assign({},cur,{principal:pr,interest_rate:rt,interest_type:$("el3").value,surcharge_amount:sc,surcharge_rate:pr>0?Math.round(sc/pr*1e6)/1e4:0,installments_count:cc.n,loan_date:ld,first_due:fdu,late_fee_rate:lfe,installments:build(cc.amounts,fdu)})}
   nl.history=(cur.history||[]).concat([{at:new Date().toISOString(),note:"Editado"}]).slice(-20);
   o.remove();saveLoan(nl);toast("Empréstimo atualizado")});
  document.body.appendChild(o)}
@@ -643,7 +641,7 @@ document.addEventListener("click",function(e){
   var lf=$("fl")?num($("fl").value):0;if(lf<0||lf>100){toast("Multa inválida");return}
   var cl=S.clients.find(function(x){return x.name.trim().toLowerCase()===name.toLowerCase()}),nc=null;
   if(!cl)nc={id:uid(),name:name,phone:ph};else if(ph&&ph!==cl.phone)nc=Object.assign({},cl,{phone:ph});
-  tab="ativos";saveLoan({id:uid(),client_id:nc?nc.id:cl.id,principal:f.principal,interest_rate:f.rate,interest_type:f.type,surcharge_amount:c.n>=2?f.surv:0,surcharge_rate:c.n>=2&&f.principal>0?Math.round(f.surv/f.principal*1e6)/1e4:0,late_fee_rate:lf,installments_count:c.n,loan_date:fz,first_due:f1,installments:build(c.amounts,f1),renewals:[]},nc);
+  tab="ativos";saveLoan({id:uid(),client_id:nc?nc.id:cl.id,principal:f.principal,interest_rate:f.rate,interest_type:f.type,surcharge_amount:f.surv,surcharge_rate:f.principal>0?Math.round(f.surv/f.principal*1e6)/1e4:0,late_fee_rate:lf,installments_count:c.n,loan_date:fz,first_due:f1,installments:build(c.amounts,f1),renewals:[]},nc);
   toast("Empréstimo de "+brl(f.principal)+" para "+(nc?nc.name:cl.name)+" registrado")}
  else if(a==="pay"&&L)doPay(L,n);
  else if(a==="unpay"&&L)ask("Desfazer pagamento?","A parcela "+n+" voltará a ficar pendente.","Desfazer",function(){saveLoan(mapI(L,function(i){return i.n===n?Object.assign({},i,{paidAt:null,fee:0}):i}));toast("Pagamento desfeito")});
